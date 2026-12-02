@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const url=process.env.API_URL||'http://localhost:4000';
+const csv=await readFile(new URL('../samples/option-chain.csv',import.meta.url),'utf8');
+async function request(path,body,token,expected=200){const r=await fetch(url+path,{method:body===undefined?'GET':'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});const data=await r.json();assert.equal(r.status,expected,path+' '+JSON.stringify(data));return data;}
+const health=await request('/health');assert.equal(health.status,'ok');
+await request('/chains',undefined,undefined,401);
+const email='smoke-'+Date.now()+'@example.com',password='smoke-local-test-123';
+const user=await request('/auth/register',{email,password},undefined,201);
+const token=(await request('/auth/login',{email,password},undefined,201)).token;assert.ok(token);
+const form={csv,spot:24000,lotSize:75,snapshotTime:'2026-12-01T10:00:00+05:30'};
+await request('/chains/upload',{...form,csv:'symbol,expiry,strike,type,ltp,bid,ask,oi\nNIFTY,2026-12-29,24000,CE,100,120,110,1'},token,400);
+const chain=await request('/chains/upload',form,token,201);assert.equal(chain.options.length,6);
+const payload={chainId:chain._id,name:'Smoke spread',legs:[{side:'BUY',type:'CE',strike:24000,lots:1},{side:'SELL',type:'CE',strike:24100,lots:1}]};
+const result=await request('/strategies/analyze',payload,token,201);assert.equal(result.data.maxProfit,2625);assert.equal(result.data.maxLoss,4875);assert.deepEqual(result.data.breakevens,[24065]);assert.ok(result.data.netGreeks);assert.ok(result.data.curve.every(p=>typeof p.today==='number'));
+const stored=await request('/results/'+result._id,undefined,token);assert.equal(stored._id,result._id);
+const explanation=await request('/results/'+result._id+'/explain',{},token,201);assert.equal(explanation.provider,'mock');assert.match(explanation.risk,/4[,.]?875/);
+const scenario=await request('/results/'+result._id+'/scenario',{daysForward:30,ivPoints:5},token,201);assert.ok(scenario.curve.every(p=>p.today===p.expiry));
+const saved=await request('/strategies',payload,token,201);assert.equal(saved.legs.length,2);assert.ok((await request('/strategies',undefined,token)).some(s=>s.id===saved.id));
+const other=await request('/auth/register',{email:'other-'+email,password},undefined,201);await request('/chains/'+chain._id,undefined,other.token,404);await request('/results/'+result._id,undefined,other.token,404);
+const web=await fetch(process.env.WEB_URL||'http://localhost:3000');assert.equal(web.status,200);assert.match(await web.text(),/OptionLens/);
+assert.ok(user.token);console.log('Smoke checks passed: auth, CSV validation, persistence, payoff, IV/Greeks, AI, scenario, ownership and web.');

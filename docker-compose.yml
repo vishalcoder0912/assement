@@ -1,0 +1,3 @@
+# Compose v2.20+ supports include; paths and build contexts resolve relative to the included file.
+include:
+  - ./01-Part-A-OptionLens/docker-compose.yml

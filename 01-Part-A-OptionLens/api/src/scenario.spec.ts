@@ -1,0 +1,4 @@
+import {analyze,price,scenario} from './engine';
+test('no shift reproduces original theoretical curve',()=>{const r=analyze([{type:'CE',side:'BUY',strike:100,lots:1,premium:price('CE',100,100,.5,.065,.2)}],75,100,.5,.065);expect(scenario(r,0,0)).toEqual(r.curve);});
+test('time at or beyond expiry converges to exact payoff',()=>{const r=analyze([{type:'PE',side:'SELL',strike:100,lots:1,premium:price('PE',100,100,.5,.065,.2)}],75,100,.5,.065);expect(scenario(r,183,5).every(p=>p.today===p.expiry)).toBe(true);});
+test('positive IV shift raises theoretical long call value',()=>{const r=analyze([{type:'CE',side:'BUY',strike:100,lots:1,premium:price('CE',100,100,.5,.065,.2)}],75,100,.5,.065);const base=r.curve.find(p=>p.spot===100)!;expect(scenario(r,0,5).find(p=>p.spot===100)!.today!).toBeGreaterThan(base.today!);});
