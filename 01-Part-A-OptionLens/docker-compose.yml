@@ -21,6 +21,8 @@ services:
       retries: 20
   api:
     build: ./api
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       DATABASE_URL: postgresql://optionlens:local-development-only@postgres:5432/optionlens
       MONGO_URL: mongodb://mongo:27017/optionlens
@@ -28,9 +30,9 @@ services:
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
       RISK_FREE_RATE: ${RISK_FREE_RATE:-0.065}
       EXPLAIN_PROVIDER: ${EXPLAIN_PROVIDER:-mock}
-      LLM_URL: ${LLM_URL:-https://openrouter.ai/api/v1/chat/completions}
+      LLM_URL: ${LLM_URL:-http://host.docker.internal:11434/v1/chat/completions}
       LLM_API_KEY: ${LLM_API_KEY:-}
-      LLM_MODEL: ${LLM_MODEL:-openai/gpt-4o-mini}
+      LLM_MODEL: ${LLM_MODEL:-llama3.2:1b}
       DEMO_EMAIL: demo@optionlens.example
       DEMO_PASSWORD: demo-optionlens-2026
     ports: ["4000:4000"]
