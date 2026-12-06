@@ -18,7 +18,7 @@
 | PostgreSQL migrations, MongoDB snapshots | prisma, database.ts | Compose startup and smoke |
 | Docker Compose | root and Part A compose files | compose-smoke workflow |
 | Part B at least eight issues | root REVIEW.md, Part B code | three regression tests |
-| Part C five answers | root ANSWERS.md | candidate review; actual real LLM bad output still outstanding |
+| Part C five answers | root ANSWERS.md | candidate review; real LLM bad output still outstanding; see PROMPT_EXPERIMENT.md |
 | AI usage notes | AI_USAGE.md | actual prompts and actual compiler error documented |
 | Live URL, recording | DEMO.md, deployment instructions | not supplied; cannot claim completed |
 
@@ -36,7 +36,7 @@
 
 ## Observed verification
 
-Initial run 46833885579: web build/lint passed, API 11 tests passed, Part B tests passed. API compilation failed because Mongoose's LTP field was nullable. Changed the guard to require a finite number. Latest workflow adds broader test coverage and a Compose integration smoke test. Inspect actual run conclusion before submission.
+Initial run 46833885579: web build/lint passed, API 11 tests passed, Part B tests passed. API compilation failed because Mongoose's LTP field was nullable. Changed the guard to require a finite number. Run 46834716275 (ca4ca6e) subsequently passed all four jobs, 22 tests, root Compose startup and API smoke. The new revision adds independent SciPy benchmarks, browser testing and production dependency audits; inspect the latest workflow before claiming new tests passed.
 
 ## Submission gate
 
@@ -47,3 +47,12 @@ Initial run 46833885579: web build/lint passed, API 11 tests passed, Part B test
 5. Candidate reviews and personalizes written answers, records the 5–7 minute English walkthrough and sends all links to HR.
 
 This is an implementation audit, not a certification that all runtime checks have completed.
+
+## Additional evidence
+
+- [FACT_CHECK_REPORT.md](FACT_CHECK_REPORT.md) — independently calculated SciPy references and tolerances.
+- [DEPLOYMENT.md](DEPLOYMENT.md) — hosted setup and smoke commands.
+- [PROMPT_EXPERIMENT.md](PROMPT_EXPERIMENT.md) — repeatable procedure for actual LLM evidence.
+- [CI results](https://github.com/Vishal-Mernstack/assement/actions) — previous pass and latest verification runs.
+
+- [SECURITY.md](SECURITY.md) — actual audit findings and patch decisions; latest CI gate must pass.

@@ -5,7 +5,7 @@ type Result=ReturnType<typeof analyze>;
 type Statements={direction:string[];risk:string[];sensitivities:string[]};
 type Explanation={direction:string;risk:string;sensitivities:string};
 export interface ExplainProvider{explain(result:Result,allowed:Statements):Promise<Explanation>;}
-function statements(r:Result):Statements{
+export function statements(r:Result):Statements{
   const money=(v:number|string)=>typeof v==='string'?v:'₹'+v.toFixed(2);
   const g=r.netGreeks;
   return {direction:[g===null?'Directional sensitivity is unavailable because at least one leg has invalid or undefined Greeks.':g.delta>1e-8?'At the snapshot, a small rise in the underlying tends to help the strategy; this is a local sensitivity, not a forecast.':g.delta< -1e-8?'At the snapshot, a small fall in the underlying tends to help the strategy; this is a local sensitivity, not a forecast.':'At the snapshot, first-order directional sensitivity is near neutral.'],

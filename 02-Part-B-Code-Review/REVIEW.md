@@ -6,22 +6,22 @@ A fill is an executed purchase or sale. The function groups fills by contract, c
 
 ## Ranked defects
 
-Source references use the exact expressions in the PDF (pages 5–6); the supplied PDF has no printed source line numbers. The risk ordering is my judgement; actual impact varies by turnover, price moves and broker-feed contracts.
+Source references use the exact expressions in the PDF (pages 5–6) and line numbers from the [numbered transcription](ORIGINAL_NUMBERED.md). The original PDF does not number its source lines. The risk ordering is my judgement; actual impact varies by turnover, price moves and broker-feed contracts.
 
 | Rank | Source expression | Why wrong | Trader-visible impact |
 |---|---|---|---|
-| 1 | pos.realised += (f.price - pos.avgPrice) * closing | Closing a short earns entry minus exit, not exit minus entry. Multiply by the existing position sign. | Losses can look profitable and encourage further risk. |
-| 2 | pos.avgPrice = (pos.avgPrice + f.price) / 2 | On a fresh position the average starts at zero, so the initial cost is halved. | Open position P&L is immediately false. |
-| 3 | same average expression | Adding positions requires weighting by absolute units. A simple mean ignores unequal quantities. | Cost basis and realised P&L drift as trades accumulate. |
-| 4 | pos.qty += signed in reducing branch | A reversal closes all old quantity and opens excess at the new fill price. Current code retains old average. | Open opposite position has a wrong cost basis. |
-| 5 | const LOT_SIZE = 75 | Lot size belongs to the contract and date; NIFTY and BANKNIFTY need not have equal size. | Exposure, P&L and charges scale incorrectly. |
-| 6 | const turnover = f.price * f.lots | Premium turnover is price × units, not lots. | STT is understated by the lot-size factor. |
-| 7 | charges += turnover * STT_RATE | Under the assumed illustrative sell-side premium STT model, purchase fills should not be taxed identically. Other exercise/expiry rules are separate. | Incorrect fees and net P&L. |
-| 8 | for (const f of fills) | Average-cost matching must follow execution order; feed ordering is not guaranteed by this code. | Reversal or closing can match the wrong entry. |
-| 9 | ltp[p.symbol] - p.avgPrice | A missing/non-finite mark yields NaN, even for a closed quantity of zero. Skip closed positions; mark others unavailable. | Invalid or missing total, possibly rendered as zero. |
-| 10 | fills loop without checking id | Duplicate broker fill IDs should be idempotent, or conflicting duplicates rejected. | Double-counted exposure, realised result and fees. |
-| 11 | charges += BROKERAGE_PER_ORDER | A fill is not necessarily an order. Partial executions of one order may incur one brokerage charge under this model. | Overcharged brokerage. Requires order ID, absent from provided type. |
-| 12 | Math.round on each result | Integer rounding discards paise; independently rounded components can disagree with total. | Reconciliation mismatch. |
+| 1 (L26) | pos.realised += (f.price - pos.avgPrice) * closing | Closing a short earns entry minus exit, not exit minus entry. Multiply by the existing position sign. | Losses can look profitable and encourage further risk. |
+| 2 (L21) | pos.avgPrice = (pos.avgPrice + f.price) / 2 | On a fresh position the average starts at zero, so the initial cost is halved. | Open position P&L is immediately false. |
+| 3 (L21) | same average expression | Adding positions requires weighting by absolute units. A simple mean ignores unequal quantities. | Cost basis and realised P&L drift as trades accumulate. |
+| 4 (L27) | pos.qty += signed in reducing branch | A reversal closes all old quantity and opens excess at the new fill price. Current code retains old average. | Open opposite position has a wrong cost basis. |
+| 5 (L10) | const LOT_SIZE = 75 | Lot size belongs to the contract and date; NIFTY and BANKNIFTY need not have equal size. | Exposure, P&L and charges scale incorrectly. |
+| 6 (L43) | const turnover = f.price * f.lots | Premium turnover is price × units, not lots. | STT is understated by the lot-size factor. |
+| 7 (L45) | charges += turnover * STT_RATE | Under the assumed illustrative sell-side premium STT model, purchase fills should not be taxed identically. Other exercise/expiry rules are separate. | Incorrect fees and net P&L. |
+| 8 (L15) | for (const f of fills) | Average-cost matching must follow execution order; feed ordering is not guaranteed by this code. | Reversal or closing can match the wrong entry. |
+| 9 (L40) | ltp[p.symbol] - p.avgPrice | A missing/non-finite mark yields NaN, even for a closed quantity of zero. Skip closed positions; mark others unavailable. | Invalid or missing total, possibly rendered as zero. |
+| 10 (L15) | fills loop without checking id | Duplicate broker fill IDs should be idempotent, or conflicting duplicates rejected. | Double-counted exposure, realised result and fees. |
+| 11 (L44) | charges += BROKERAGE_PER_ORDER | A fill is not necessarily an order. Partial executions of one order may incur one brokerage charge under this model. | Overcharged brokerage. Requires order ID, absent from provided type. |
+| 12 (L49) | Math.round on each result | Integer rounding discards paise; independently rounded components can disagree with total. | Reconciliation mismatch. |
 
 Additional limitations: the function needs validated positive quantities/prices, an unambiguous contract identifier, opening inventory for carried positions and a complete explicitly dated charge schedule for actual broker reconciliation. These are requirements gaps rather than all guaranteed bugs in the simplified exercise.
 

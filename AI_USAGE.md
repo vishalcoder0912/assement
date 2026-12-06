@@ -21,3 +21,7 @@ AI generated the code; it does not establish that a build or tests passed. No re
 ## Follow-up verification
 
 Actual prompt: "now make it fully like deeply analaysis then build the entire system". The initial CI run demonstrated a real AI-generated defect: Mongoose infers LTP as number | null, but the strategy service only excluded undefined, so TypeScript refused to compile. The fix validates that the stored LTP is a finite number before constructing a Leg. This was detected from the GitHub Actions compiler log, not inferred. Initial CI also reported dependency audit vulnerabilities; these must be reviewed against production dependencies before deployment. Added integration smoke tests, more engine checks and one optional scenario feature. No external LLM response was observed.
+
+## Final alignment pass
+
+Actual prompt: "make all of 100 make sure it is perfectly align with the assignment pdf". Added independent SciPy reference calculations, browser test coverage, dependency audit and deployment runbook. The AI previously described Docker smoke as pending after it passed; the actual completed workflow (46834716275) was checked and documentation corrected. A real LLM provider response, hosting and candidate recording remain outstanding; no evidence is fabricated.

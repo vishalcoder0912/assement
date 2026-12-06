@@ -81,7 +81,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install --package-lock-only
-      - run: npm audit --omit=dev --audit-level=high --json > production-audit.json
+      - run: npm audit --omit=dev --audit-level=moderate --json > production-audit.json
         continue-on-error: true
       - uses: actions/upload-artifact@v4
         with:
@@ -89,4 +89,4 @@ jobs:
           path: |
             ${{ matrix.directory }}/package-lock.json
             ${{ matrix.directory }}/production-audit.json
-      - run: npm audit --omit=dev --audit-level=high
+      - run: npm audit --omit=dev --audit-level=moderate
