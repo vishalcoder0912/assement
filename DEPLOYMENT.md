@@ -1,56 +1,76 @@
 # Deployment runbook
 
-Status: local Compose and all four CI jobs passed on commit ca4ca6e (run 46834716275). Subsequent changes require their own CI result. Public hosting has not been provisioned.
+The application is deployed on Vercel as two projects backed by a Prisma Postgres database provisioned through the Neon Vercel integration.
 
-## 1. Local verification
+| Piece | URL |
+| --- | --- |
+| Frontend (Next.js) | https://optionlens-web.vercel.app |
+| API (NestJS, single Vercel function) | https://optionlens-api.vercel.app/api |
+| API health | https://optionlens-api.vercel.app/api/health |
 
-Docker Compose v2.20+, Node 22. From repository root:
+## Architecture on Vercel
+
+- `01-Part-A-OptionLens/web` is a standard Next.js project (`optionlens-web`).
+- `01-Part-A-OptionLens/api` is an API-only project (`optionlens-api`). `api/index.js` exports the Nest/Express handler, and `vercel.json` routes every `/api/*` request to it. The handler strips the `/api` prefix before passing the request to Nest.
+- `vercel.json` builds with `npx prisma generate && node scripts/deploy-migrate.mjs && npx tsc -p tsconfig.json`. The migration script prefers `DATABASE_URL_UNPOOLED` for DDL and falls back to `DATABASE_URL`.
+- Persistence is PostgreSQL only: users, strategies/legs, chain snapshots (JSONB) and result snapshots (JSONB). MongoDB/Mongoose has been removed.
+
+## Environment variables
+
+Store these in Vercel project settings. Never commit them.
+
+API project (`optionlens-api`):
+- `DATABASE_URL` (provided by the Neon integration)
+- `DATABASE_URL_UNPOOLED` (provided by the Neon integration; used for migrations)
+- `JWT_SECRET` — random value of at least 32 characters
+- `DEPLOYMENT_ENV=production`
+- `WEB_ORIGIN=https://optionlens-web.vercel.app`
+- `RISK_FREE_RATE=0.065`
+- `EXPLAIN_PROVIDER=mock` (or `real` with `LLM_URL`, `LLM_API_KEY`, `LLM_MODEL`)
+- `DEMO_EMAIL` / `DEMO_PASSWORD` — disposable public demo account
+
+Frontend project (`optionlens-web`):
+- `NEXT_PUBLIC_API_URL=https://optionlens-api.vercel.app/api`
+- `NEXT_PUBLIC_DEMO_EMAIL` / `NEXT_PUBLIC_DEMO_PASSWORD` — public autofill values only
+
+`NEXT_PUBLIC_*` values are embedded in the browser bundle at build time. Never put database or API secrets in them.
+
+## Redeploy
+
+From the repository root:
+
+```sh
+cd 01-Part-A-OptionLens/api && vercel deploy --prod
+cd ../web && vercel deploy --prod
+```
+
+Deploy the API first when endpoint or schema changes are involved, then the frontend. Migrations run during the API build.
+
+## Local verification
+
+Docker Compose v2.20+, Node 22. From the repository root:
+
 ```sh
 docker compose up --build -d --wait
 node 01-Part-A-OptionLens/scripts/smoke.mjs
 ```
-Open http://localhost:3000 and use the local demo. Stop with docker compose down (do not add -v unless intentionally deleting local data).
 
-## 2. Managed databases
+Open http://localhost:3000. Stop with `docker compose down` (omit `-v` unless intentionally deleting local data).
 
-Create a Neon PostgreSQL project and database; copy a connection string with TLS. Use a direct connection for Prisma migrations if the pooler does not support them. Create a MongoDB Atlas database and application user with access only to the OptionLens database; configure permitted network access for the backend, use TLS and do not expose credentials in logs. Keep credentials in Render secret settings. Test connectivity before launching.
+## Hosted verification
 
-## 3. Render API
-
-Connect the fork and main branch. Create a Docker web service, root directory 01-Part-A-OptionLens/api, Dockerfile ./Dockerfile, health path /health. Set:
-- DATABASE_URL and MONGO_URL from step 2
-- JWT_SECRET: unique random value (node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
-- DEPLOYMENT_ENV=production
-- WEB_ORIGIN: exact Vercel HTTPS origin; update after Vercel assigns the domain.
-- RISK_FREE_RATE=0.065
-- EXPLAIN_PROVIDER=mock (or real with LLM_API_KEY and LLM_MODEL)
-- DEMO_EMAIL and DEMO_PASSWORD: disposable shared demo account; do not use personal credentials.
-- PORT: use the hosting platform's assigned port.
-
-The container runs Prisma migrations then starts NestJS. Confirm /health returns {"status":"ok"}. Check deployment logs for migration and database failures. Never use the local JWT secret.
-
-## 4. Vercel frontend
-
-Import the fork; select Next.js and root 01-Part-A-OptionLens/web. Set NEXT_PUBLIC_API_URL to the Render HTTPS API URL (no trailing slash). If using a custom public demo, set NEXT_PUBLIC_DEMO_EMAIL and NEXT_PUBLIC_DEMO_PASSWORD to match the disposable account. NEXT_PUBLIC variables are public and embedded at build time; never put API keys or database secrets here. Deploy, set WEB_ORIGIN on Render to the exact frontend origin, and redeploy API if needed.
-
-## 5. Verify hosted app
-
-Open public frontend in an incognito browser. Sign in, upload sample, analyze each preset, check charts and mock explanation. Register a separate user and confirm they cannot read the demo user's snapshots. Run:
 ```sh
-API_URL=https://YOUR-API WEB_URL=https://YOUR-FRONTEND node 01-Part-A-OptionLens/scripts/smoke.mjs
+# PowerShell
+$env:API_URL='https://optionlens-api.vercel.app/api'
+$env:WEB_URL='https://optionlens-web.vercel.app'
+node 01-Part-A-OptionLens/scripts/smoke.mjs
 ```
-This creates disposable test records; run against a demo environment with mock explanations enabled. The smoke script uses Unix environment syntax; on PowerShell set $env:API_URL and $env:WEB_URL first.
 
-Check production dependency audits, health and logs, database backup/restore settings and host limits. Review actual provider security settings before exposing service. Free plan terms may change.
+The smoke test covers authentication, invalid CSV rejection, persistence, payoff numbers, IV/Greeks, mock explanations, scenario repricing, cross-user isolation and frontend availability.
 
-## 6. Submission evidence (fill only after verification)
+## Security notes
 
-- GitHub: https://github.com/Vishal-Mernstack/assement
-- Live frontend: pending
-- Live API health: pending
-- Hosted demo credentials: pending
-- Successful deployed smoke test: pending
-- Real-provider prompt iteration: pending
-- English 5–7 minute recording: pending
-
-References: https://render.com/docs/monorepo-support, https://render.com/docs/docker, https://render.com/docs/health-checks, https://vercel.com/docs/monorepos. No hosting account or secret was available to the assistant.
+- `.env`, `.env*.local` and `.vercel/` are ignored by git at the repository root and in both app folders. Only `.env.example` templates are tracked.
+- Deployment credentials live in Vercel; the Neon connection string is not present in any tracked file.
+- The demo account is intentionally public. Do not store sensitive data in it.
+- JWT tokens expire after two hours and are held in browser session storage; production hardening should move them to secure HttpOnly cookies.

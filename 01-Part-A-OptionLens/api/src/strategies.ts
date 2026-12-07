@@ -1,11 +1,13 @@
 import {Module,Controller,Get,Post,Delete,Body,Param,Req,UseGuards,Injectable,BadRequestException,NotFoundException} from '@nestjs/common';
-import mongoose from 'mongoose';
-import {Database,DatabaseModule,Results} from './database';
+import {Prisma} from '@prisma/client';
+import {Database,DatabaseModule} from './database';
 import {AuthModule,AuthGuard,AuthRequest} from './auth';
 import {ChainModule,ChainService} from './chains';
 import {StrategyDto,ScenarioDto} from './dto';
 import {analyze,timeToExpiry,Leg,scenario} from './engine';
 import {ExplainModule,ExplainService} from './explain';
+type Analysis=ReturnType<typeof analyze>;
+type ResultRecord={id:string;_id:string;ownerId:string;chainId:string;strategyId:string|null;name:string;data:Analysis;createdAt:Date};
 @Injectable() export class StrategyService{
   constructor(private db:Database,private chains:ChainService,private explainService:ExplainService){}
   async prepare(ownerId:string,dto:StrategyDto){
@@ -16,9 +18,9 @@ import {ExplainModule,ExplainService} from './explain';
   async save(ownerId:string,dto:StrategyDto){const {legs}=await this.prepare(ownerId,dto);return this.db.strategy.create({data:{ownerId,name:dto.name,chainId:dto.chainId,legs:{create:legs}},include:{legs:true}});}
   list(ownerId:string){return this.db.strategy.findMany({where:{ownerId},include:{legs:true},orderBy:{createdAt:'desc'},take:100});}
   async remove(ownerId:string,id:string){const result=await this.db.strategy.deleteMany({where:{id,ownerId}});if(!result.count)throw new NotFoundException('Strategy not found');return {deleted:true};}
-  results(ownerId:string){return Results.find({ownerId}).select('_id name chainId createdAt').sort({createdAt:-1}).limit(100).lean();}
-  async calculate(ownerId:string,dto:StrategyDto){const {c,legs}=await this.prepare(ownerId,dto);const r=Number(process.env.RISK_FREE_RATE??.065);const t=timeToExpiry(c.expiry!,c.snapshotTime!);const data=analyze(legs,c.lotSize!,c.spot!,t,r);return Results.create({ownerId,chainId:dto.chainId,name:dto.name,data});}
-  async result(ownerId:string,id:string){if(!mongoose.isValidObjectId(id))throw new NotFoundException();const result=await Results.findOne({_id:id,ownerId}).lean();if(!result)throw new NotFoundException();return result;}
+  async results(ownerId:string){const rows=await this.db.result.findMany({where:{ownerId},select:{id:true,name:true,chainId:true,createdAt:true},orderBy:{createdAt:'desc'},take:100});return rows.map(r=>({...r,_id:r.id}));}
+  async calculate(ownerId:string,dto:StrategyDto):Promise<ResultRecord>{const {c,legs}=await this.prepare(ownerId,dto);const r=Number(process.env.RISK_FREE_RATE??.065);const t=timeToExpiry(c.expiry,c.snapshotTime);const data=analyze(legs,c.lotSize,c.spot,t,r);const result=await this.db.result.create({data:{ownerId,chainId:dto.chainId,name:dto.name,data:data as unknown as Prisma.InputJsonValue}});return {...result,_id:result.id,data};}
+  async result(ownerId:string,id:string):Promise<ResultRecord>{const result=await this.db.result.findFirst({where:{id,ownerId}});if(!result)throw new NotFoundException();return {...result,_id:result.id,data:result.data as unknown as Analysis};}
   async scenario(ownerId:string,id:string,dto:ScenarioDto){const r=await this.result(ownerId,id);return {curve:scenario(r.data,dto.daysForward,dto.ivPoints)};}
   async explain(ownerId:string,id:string){return this.explainService.explain((await this.result(ownerId,id)).data);}
 }

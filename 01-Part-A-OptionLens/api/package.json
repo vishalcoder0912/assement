@@ -1,6 +1,9 @@
 {
   "name": "optionlens-api",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "node dist/main.js",
@@ -19,7 +22,6 @@
     "class-validator": "^0.14.1",
     "class-transformer": "^0.5.1",
     "csv-parse": "^7.0.3",
-    "mongoose": "^8.8.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "helmet": "^8.1.0",

@@ -1,5 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 datasource db {
   provider = "postgresql"
@@ -30,4 +31,26 @@ model StrategyLeg {
   strike Decimal @db.Decimal(18, 6)
   lots Int
   premium Decimal @db.Decimal(18, 6)
+}
+model Chain {
+  id String @id @default(uuid())
+  ownerId String
+  symbol String
+  expiry String
+  spot Float
+  lotSize Float
+  snapshotTime String
+  options Json
+  createdAt DateTime @default(now())
+  @@index([ownerId])
+}
+model Result {
+  id String @id @default(uuid())
+  ownerId String
+  chainId String
+  strategyId String?
+  name String
+  data Json
+  createdAt DateTime @default(now())
+  @@index([ownerId])
 }

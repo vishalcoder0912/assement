@@ -1,8 +1,8 @@
 import {BadRequestException,Controller,Get,Post,Body,Param,Req,UseGuards,Module,NotFoundException,Injectable} from '@nestjs/common';
+import {Prisma} from '@prisma/client';
 import {parse} from 'csv-parse/sync';
-import mongoose from 'mongoose';
 import {AuthGuard,AuthModule,AuthRequest} from './auth';
-import {Chains} from './database';
+import {Database,DatabaseModule} from './database';
 import {UploadDto} from './dto';
 import {timeToExpiry,Kind} from './engine';
 export type OptionRow={symbol:string;expiry:string;strike:number;type:Kind;ltp:number;bid:number;ask:number;oi:number};
@@ -27,10 +27,12 @@ export function validateChain(dto:UploadDto):OptionRow[]{
   }
   if(!rows.length)throw new BadRequestException('CSV has no data');if(rows.length>10000)throw new BadRequestException('Maximum 10000 contracts per snapshot');return rows;
 }
+type ChainRecord={id:string;_id:string;ownerId:string;symbol:string;expiry:string;spot:number;lotSize:number;snapshotTime:string;options:OptionRow[];createdAt:Date};
 @Injectable() export class ChainService{
-  async upload(ownerId:string,dto:UploadDto){const options=validateChain(dto);return Chains.create({ownerId,spot:dto.spot,lotSize:dto.lotSize,snapshotTime:dto.snapshotTime,symbol:options[0].symbol,expiry:options[0].expiry,options});}
-  async find(ownerId:string,id:string){if(!mongoose.isValidObjectId(id))throw new NotFoundException('Chain not found');const chain=await Chains.findOne({_id:id,ownerId}).lean();if(!chain)throw new NotFoundException('Chain not found');return chain;}
-  list(ownerId:string){return Chains.find({ownerId}).select('-options').sort({createdAt:-1}).limit(100).lean();}
+  constructor(private db:Database){}
+  async upload(ownerId:string,dto:UploadDto):Promise<ChainRecord>{const options=validateChain(dto);const chain=await this.db.chain.create({data:{ownerId,spot:dto.spot,lotSize:dto.lotSize,snapshotTime:dto.snapshotTime,symbol:options[0].symbol,expiry:options[0].expiry,options:options as unknown as Prisma.InputJsonValue}});return {...chain,_id:chain.id,options};}
+  async find(ownerId:string,id:string):Promise<ChainRecord>{const chain=await this.db.chain.findFirst({where:{id,ownerId}});if(!chain)throw new NotFoundException('Chain not found');return {...chain,_id:chain.id,options:chain.options as unknown as OptionRow[]};}
+  async list(ownerId:string){const rows=await this.db.chain.findMany({where:{ownerId},select:{id:true,symbol:true,expiry:true,spot:true,lotSize:true,snapshotTime:true,createdAt:true},orderBy:{createdAt:'desc'},take:100});return rows.map(r=>({...r,_id:r.id}));}
 }
 @Controller('chains') @UseGuards(AuthGuard) export class ChainController{
   constructor(private service:ChainService){}
@@ -38,4 +40,4 @@ export function validateChain(dto:UploadDto):OptionRow[]{
   @Get() list(@Req() req:AuthRequest){return this.service.list(req.userId);}
   @Get(':id') find(@Req() req:AuthRequest,@Param('id') id:string){return this.service.find(req.userId,id);}
 }
-@Module({imports:[AuthModule],controllers:[ChainController],providers:[ChainService],exports:[ChainService]}) export class ChainModule{}
+@Module({imports:[AuthModule,DatabaseModule],controllers:[ChainController],providers:[ChainService],exports:[ChainService]}) export class ChainModule{}
